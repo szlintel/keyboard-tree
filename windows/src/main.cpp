@@ -71,7 +71,7 @@ namespace {
 
 // 圣诞树版独立版本号：高于上游 1.5.2，避免「同版本只会唤醒旧实例」；
 // 同时用于和官方版区分，防止自更新把改版覆盖（自更新已关闭）。
-constexpr const wchar_t* APP_VERSION = L"1.6.0-tree.1";
+constexpr const wchar_t* APP_VERSION = L"0.15";
 constexpr const wchar_t* VERSION_PROP = L"KuroCatVersion"; // set on the tray owner window so newer builds can take over older ones
 constexpr const wchar_t* TRAY_OWNER_CLASS = L"KuroCatTrayOwnerClass";
 constexpr const wchar_t* OVERLAY_CLASS = L"KuroCatOverlayWindowClass";

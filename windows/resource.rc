@@ -1,8 +1,8 @@
 #include <winver.h>
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,6,0,1
- PRODUCTVERSION 1,6,0,1
+ FILEVERSION 0,15,0,0
+ PRODUCTVERSION 0,15,0,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -19,12 +19,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "KuroCat Open Source Project / Allen Mai\0"
             VALUE "FileDescription", "KuroCat Christmas Tree Desktop Pet (Tree Edition)\0"
-            VALUE "FileVersion", "1.6.0.1\0"
-            VALUE "InternalName", "KuroCat\0"
+            VALUE "FileVersion", "0.15.0.0\0"
+            VALUE "InternalName", "KuroCatTree\0"
             VALUE "LegalCopyright", "Copyright (c) 2026 chanke17 (MIT License); modifications Copyright (c) 2026 Allen Mai (MIT License)\0"
-            VALUE "OriginalFilename", "KuroCat.exe\0"
+            VALUE "OriginalFilename", "KuroCat-Tree.exe\0"
             VALUE "ProductName", "KuroCat Christmas Tree Edition\0"
-            VALUE "ProductVersion", "1.6.0.1\0"
+            VALUE "ProductVersion", "0.15.0.0\0"
         END
     END
     BLOCK "VarFileInfo"
