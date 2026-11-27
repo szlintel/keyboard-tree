@@ -1,4 +1,4 @@
-KuroCat Christmas Tree Edition v0.15
+﻿KuroCat Christmas Tree Edition v1.5.4
 =====================================
 
 一款把知名桌面萌宠 KuroCat 改成「打字圣诞树 + 鼠标仙女棒拖尾」的独立衍生版。
@@ -24,7 +24,7 @@ KuroCat Christmas Tree Edition v0.15
 - 新增：鼠标仙女棒拖尾独立覆盖层（只跟随鼠标真实移动、静止不出粒子、60fps 上限）。
 - 新增：点击树弹出星星、连打触发树身中部礼物喷泉、彩灯自然分布。
 - 新增：4 套圣诞树配色预设（ClassicGreen / SnowBlue / RoseGold / MidnightNeon）。
-- 版本号：独立版本 0.15，高于上游 1.5.x 的版本比较值，避免官方更新把本版覆盖（自更新已关闭）。
+- 版本号：跟随上游原作（当前 v1.5.4，显示为 1.5.4-tree），自更新已关闭，官方版不会把本版覆盖。
 
 系统要求
 --------
