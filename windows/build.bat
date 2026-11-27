@@ -2,19 +2,19 @@
 setlocal
 cd /d "%~dp0"
 
-echo ==> Building KuroCat.exe (Windows native C++17 / Win32 + GDI+ + Raw Input)...
+echo [build] Building KuroCat-Tree.exe (Windows native C++17 / Win32 + GDI+ + Raw Input)...
 
 where cl >nul 2>nul
 if %ERRORLEVEL%==0 (
     rc /nologo /fo resource.res resource.rc
     if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
     cl /nologo /std:c++17 /O2 /MT /EHsc /utf-8 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0601 /DWINVER=0x0601 ^
-       /W3 src\main.cpp resource.res /Fe:KuroCat.exe ^
+       /W3 src\main.cpp resource.res /Fe:KuroCat-Tree.exe ^
        /link /SUBSYSTEM:WINDOWS,6.01 /MANIFEST:EMBED /MANIFESTINPUT:app.manifest ^
        user32.lib gdi32.lib gdiplus.lib shell32.lib advapi32.lib winhttp.lib wtsapi32.lib ole32.lib
     if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
     del /q main.obj resource.res 2>nul
-    echo ==> Built successfully with MSVC: %~dp0KuroCat.exe
+    echo [build] Built successfully with MSVC: %~dp0KuroCat-Tree.exe
     exit /b 0
 )
 
@@ -23,11 +23,11 @@ if %ERRORLEVEL%==0 (
     windres resource.rc -O coff -o resource.o
     if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
     g++ -std=c++17 -O2 -mwindows -municode -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -static ^
-        src\main.cpp resource.o -o KuroCat.exe ^
+        src\main.cpp resource.o -o KuroCat-Tree.exe ^
         -luser32 -lgdi32 -lgdiplus -lshell32 -ladvapi32 -lwinhttp -lwtsapi32 -lole32
     if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
     del /q resource.o 2>nul
-    echo ==> Built successfully with MinGW: %~dp0KuroCat.exe
+    echo [build] Built successfully with MinGW: %~dp0KuroCat-Tree.exe
     exit /b 0
 )
 
