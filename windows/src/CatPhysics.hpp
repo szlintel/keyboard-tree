@@ -504,32 +504,33 @@ public:
         }
     }
 
-    // 点一下树：从点击位置向四周爆一圈星星
+    // 点一下树：向上扇形喷出一圈星星（只向上，不往下掉）
     void treeOnTap(Pt at) {
         treeFlash.velocity += 12.0f;
         treeSquash.velocity -= 2.0f;
         for (int i = 0; i < 10; ++i) {
-            float a = randRange(0.0f, 6.28318f);
-            float sp = randRange(38.0f, 92.0f);
-            sparkles.push_back({ at, { std::cos(a) * sp, std::sin(a) * sp - 26.0f }, 0.0f, randRange(0.55f, 0.95f), false });
+            float a = randRange(-2.62f, -0.52f);           // 约 -150° ~ -30°，向上半圆
+            float sp = randRange(72.0f, 138.0f);
+            sparkles.push_back({ { at.x + randRange(-5.0f, 5.0f), at.y + randRange(-4.0f, 4.0f) },
+                                 { std::cos(a) * sp, std::sin(a) * sp }, 0.0f, randRange(0.6f, 1.0f), false });
         }
         trimParticles();
     }
 
-    // 树冠上的随机取点（用于星星/礼物出生位置）
+    // 树冠上的随机取点（用于星星/礼物出生位置），几何与 TreeRenderer 的五层枝条一致
     Pt treeCrownPoint(float u) const {
-        const float apex[3] = { 38.0f, 74.0f, 118.0f };
-        const float base[3] = { 150.0f, 212.0f, 272.0f };
-        const float halfW[3] = { 62.0f, 88.0f, 112.0f };
-        int tier = (int)randRange(0.0f, 2.999f);
+        const float apex[5] = { 50.0f, 82.0f, 116.0f, 152.0f, 196.0f };
+        const float base[5] = { 102.0f, 138.0f, 176.0f, 218.0f, 266.0f };
+        const float halfW[5] = { 34.0f, 48.0f, 62.0f, 76.0f, 91.0f };
+        int tier = (int)randRange(0.0f, 4.999f);
         float y = apex[tier] + (base[tier] - apex[tier]) * std::clamp(u, 0.0f, 1.0f);
         float w = halfW[tier] * ((y - apex[tier]) / (base[tier] - apex[tier]));
         return { 180.0f + randRange(-w * 0.85f, w * 0.85f), y };
     }
 
     void spawnTreeStar(Pt origin, float power = 1.0f) {
-        sparkles.push_back({ origin, { randRange(-24.0f, 24.0f), -randRange(34.0f, 62.0f) * power },
-                             0.0f, randRange(0.55f, 0.95f), false });
+        sparkles.push_back({ origin, { randRange(-20.0f, 20.0f), -randRange(52.0f, 86.0f) * power },
+                             0.0f, randRange(0.7f, 1.1f), false });
         trimParticles();
     }
 
@@ -1524,15 +1525,15 @@ private:
             treeSparkAccum = 0.0f;
         }
 
-        // 星星：上抛后受轻微重力，缓慢淡出
+        // 星星：持续向上飘（微浮力 + 侧向收束），到寿命就淡出，不再下坠
         for (int i = (int)sparkles.size() - 1; i >= 0; --i) {
             auto& sp = sparkles[i];
             sp.age += dt;
             sp.position.x += sp.velocity.x * dt;
             sp.position.y += sp.velocity.y * dt;
-            sp.velocity.y += 96.0f * dt;
-            sp.velocity.x *= (1.0f - dt * 0.9f);
-            if (sp.age >= sp.lifetime || sp.position.y > 340.0f) sparkles.erase(sparkles.begin() + i);
+            sp.velocity.y -= 26.0f * dt;            // 轻微加速上浮
+            sp.velocity.x *= (1.0f - dt * 1.6f);    // 横向收束成细流
+            if (sp.age >= sp.lifetime) sparkles.erase(sparkles.begin() + i);
         }
         // 礼物：抛物线 + 自旋
         for (int i = (int)gifts.size() - 1; i >= 0; --i) {
