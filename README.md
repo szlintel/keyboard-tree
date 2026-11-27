@@ -24,15 +24,6 @@
 | 快速连打 | 1.25 秒内累计 ≥14 次按键 → 触发**喷泉**：持续约 1 秒，从树身中部向四周斜上方喷出大量星星与礼物，冷却 4.5 秒 |
 | 单击树身 | 从点击位置向上扇形喷出 8 颗星星（只向上，不坠落） |
 
-### 鼠标仙女棒拖尾
-
-鼠标移动时在光标轨迹上撒出细碎的闪光颗粒（暖金 / 粉 / 青白三色），颗粒带随机抖动、上浮与闪烁，快速淡出；静止时不出粒子。独立透明覆盖层渲染，帧率上限 60fps，空闲开销几乎为零。
-
-<p align="center">
-  <img src="docs/screenshots/christmas/state-trail.png" width="300" alt="拖尾颗粒"/>
-  <img src="docs/screenshots/christmas/live-trail.png" width="300" alt="实机拖尾"/>
-</p>
-
 <p align="center">
   <img src="docs/screenshots/tree-state-star.png" width="300" alt="单颗星"/>
   <img src="docs/screenshots/tree-state-gift.png" width="300" alt="礼物粒子"/>
