@@ -46,6 +46,7 @@ using std::max;
 #include "InputEngine.hpp"
 #include "CatPhysics.hpp"
 #include "CatRenderer.hpp"
+#include "SparkleTrail.hpp"
 #include "SkinLibrary.hpp"
 
 #ifndef WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
@@ -345,6 +346,54 @@ struct AppState {
         if (memDC) DeleteDC(memDC);
         memDC = nullptr; dibBmp = nullptr; oldBmp = nullptr; dibBits = nullptr;
         bufW = 0; bufH = 0;
+    }
+
+    // 仙女棒拖尾：独立的全屏级透明覆盖层（只在鼠标移动后的一小段时间内存在）
+    SparkleTrail trail;
+    HWND trailHwnd = nullptr;
+    HDC trailDC = nullptr;
+    HBITMAP trailBmp = nullptr;
+    HBITMAP trailOldBmp = nullptr;
+    void* trailBits = nullptr;
+    int trailBufW = 0;
+    int trailBufH = 0;
+    bool trailShown = false;
+    double trailNextFrame = 0.0;
+    double trailLastStep = 0.0;
+    float trailLastX = 0.0f;
+    float trailLastY = 0.0f;
+    bool trailHasLast = false;
+
+    void destroyTrailBuffer() {
+        if (trailDC && trailOldBmp) SelectObject(trailDC, trailOldBmp);
+        if (trailBmp) DeleteObject(trailBmp);
+        if (trailDC) DeleteDC(trailDC);
+        trailDC = nullptr; trailBmp = nullptr; trailOldBmp = nullptr; trailBits = nullptr;
+        trailBufW = 0; trailBufH = 0;
+    }
+
+    bool ensureTrailBuffer(int w, int h) {
+        if (w == trailBufW && h == trailBufH && trailDC && trailBits) return true;
+        destroyTrailBuffer();
+
+        HDC screenDC = GetDC(nullptr);
+        trailDC = CreateCompatibleDC(screenDC);
+        ReleaseDC(nullptr, screenDC);
+
+        BITMAPINFO bmi = {};
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = w;
+        bmi.bmiHeader.biHeight = -h; // top-down 32bpp DIB
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+
+        trailBmp = CreateDIBSection(trailDC, &bmi, DIB_RGB_COLORS, &trailBits, nullptr, 0);
+        if (!trailBmp) return false;
+        trailOldBmp = (HBITMAP)SelectObject(trailDC, trailBmp);
+        trailBufW = w;
+        trailBufH = h;
+        return true;
     }
 
     void ensureBuffer(int w, int h) {
@@ -4020,6 +4069,145 @@ void renderIfDue(AppState& app) {
     tickAndRender(app);
 }
 
+// ---------------------------------------------------------------------------
+// 鼠标「仙女棒」拖尾：独立透明覆盖层（WS_EX_TRANSPARENT + TOPMOST，永不抢焦点）
+// 只有鼠标真实移动时才撒点；粒子散完立刻隐藏窗口，空闲时零绘制开销。
+// ---------------------------------------------------------------------------
+constexpr const wchar_t* TRAIL_CLASS = L"KuroCatSparkleTrailClass";
+
+LRESULT CALLBACK trailWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_NCHITTEST) return HTTRANSPARENT; // 点击一律穿透
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void hideTrailOverlay(AppState& app) {
+    if (app.trailHwnd) ShowWindow(app.trailHwnd, SW_HIDE);
+    app.trailShown = false;
+}
+
+void destroyTrailOverlay(AppState& app) {
+    app.destroyTrailBuffer();
+    if (app.trailHwnd) {
+        DestroyWindow(app.trailHwnd);
+        app.trailHwnd = nullptr;
+    }
+    app.trailShown = false;
+    app.trail.clear();
+    app.trailHasLast = false;
+    app.trailLastStep = 0.0;
+}
+
+HWND ensureTrailOverlay(AppState& app) {
+    if (app.trailHwnd && IsWindow(app.trailHwnd)) return app.trailHwnd;
+    static bool registered = false;
+    HINSTANCE hInst = GetModuleHandleW(nullptr);
+    if (!registered) {
+        WNDCLASSEXW wc = {};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = trailWndProc;
+        wc.hInstance = hInst;
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.lpszClassName = TRAIL_CLASS;
+        registered = RegisterClassExW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+    }
+    app.trailHwnd = CreateWindowExW(
+        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+        TRAIL_CLASS, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, hInst, nullptr);
+    return app.trailHwnd;
+}
+
+/// 全局鼠标移动回调（WM_INPUT 里判定确实发生位移后调用）：按屏幕位移撒点并立即排一帧
+void trailOnCursorMove(AppState& app) {
+    POINT cur = {};
+    if (!GetCursorPos(&cur)) return;
+    if (!app.trailHasLast) {
+        app.trailLastX = (float)cur.x;
+        app.trailLastY = (float)cur.y;
+        app.trailHasLast = true;
+        return;
+    }
+    float dx = (float)cur.x - app.trailLastX;
+    float dy = (float)cur.y - app.trailLastY;
+    if (dx * dx + dy * dy < 0.5625f) return; // 小于 0.75px 视为手抖
+    app.trail.onMove((float)cur.x, (float)cur.y, dx, dy);
+    app.trailLastX = (float)cur.x;
+    app.trailLastY = (float)cur.y;
+    double now = nowSeconds();
+    if (app.trailNextFrame > now) app.trailNextFrame = now;
+}
+
+/// 覆盖层按需渲染（最多 60 Hz）；粒子全部消散后隐藏窗口
+void renderTrailIfDue(AppState& app) {
+    double now = nowSeconds();
+    if (now < app.trailNextFrame) return;
+    app.trailNextFrame = now + FRAME_INTERVAL;
+
+    if (app.hiddenByFullscreen || !app.isVisible || app.settings.obsCaptureMode == 2) {
+        if (!app.trail.empty() || app.trailShown) {
+            app.trail.clear();
+            app.trailLastStep = 0.0;
+            hideTrailOverlay(app);
+        }
+        return;
+    }
+
+    double dt = app.trailLastStep > 0.0 ? (now - app.trailLastStep) : FRAME_INTERVAL;
+    app.trailLastStep = now;
+    if (!app.trail.step(dt)) {
+        app.trailLastStep = 0.0;
+        if (app.trailShown) hideTrailOverlay(app);
+        return;
+    }
+
+    // 只更新粒子实际占据的小区域，避免整屏刷新
+    float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+    for (const auto& s : app.trail.sparks()) {
+        minX = std::min(minX, s.x);
+        minY = std::min(minY, s.y);
+        maxX = std::max(maxX, s.x);
+        maxY = std::max(maxY, s.y);
+    }
+    int vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    int vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    int vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    int left = std::clamp((int)std::floor(minX) - 14, vx, vx + vw - 8);
+    int top = std::clamp((int)std::floor(minY) - 14, vy, vy + vh - 8);
+    int right = std::clamp((int)std::ceil(maxX) + 14, left + 8, vx + vw);
+    int bottom = std::clamp((int)std::ceil(maxY) + 14, top + 8, vy + vh);
+    int rw = std::min(((right - left) + 15) / 16 * 16, vx + vw - left);
+    int rh = std::min(((bottom - top) + 15) / 16 * 16, vy + vh - top);
+    if (rw <= 0 || rh <= 0) return;
+
+    HWND hwnd = ensureTrailOverlay(app);
+    if (!hwnd) return;
+    if (!app.ensureTrailBuffer(rw, rh)) return;
+
+    {
+        Gdiplus::Bitmap bmp(rw, rh, rw * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(app.trailBits));
+        Gdiplus::Graphics g(&bmp);
+        g.Clear(Gdiplus::Color(0, 0, 0, 0));
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+        SparkleTrail::draw(g, app.trail.sparks(), (float)left, (float)top);
+    }
+
+    POINT ptDst = { left, top };
+    SIZE szWnd = { rw, rh };
+    POINT ptSrc = { 0, 0 };
+    BLENDFUNCTION blend = {};
+    blend.BlendOp = AC_SRC_OVER;
+    blend.SourceConstantAlpha = 255;
+    blend.AlphaFormat = AC_SRC_ALPHA;
+    HDC screenDC = GetDC(nullptr);
+    BOOL presented = UpdateLayeredWindow(hwnd, screenDC, &ptDst, &szWnd, app.trailDC, &ptSrc, 0, &blend, ULW_ALPHA);
+    ReleaseDC(nullptr, screenDC);
+    if (presented && !app.trailShown) {
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        app.trailShown = true;
+    }
+}
+
 LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     AppState* app = g_app;
     switch (msg) {
@@ -4031,8 +4219,11 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
         case WM_INPUT:
             if (app) {
+                double prevMoveTime = app->input.lastMouseMoveTime;
                 app->input.handleRawInput(lParam);
                 app->nextFrameTime = std::min(app->nextFrameTime, nowSeconds());
+                // 全局鼠标位移（Raw Input 已判定是真实移动）→ 仙女棒拖尾撒点
+                if (app->input.lastMouseMoveTime != prevMoveTime) trailOnCursorMove(*app);
             }
             return 0;
         case WM_INPUT_DEVICE_CHANGE:
@@ -4567,6 +4758,7 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     delete app->pendingUpdateDownload;
                     app->pendingUpdateDownload = nullptr;
                     app->destroyBuffer();
+                    destroyTrailOverlay(*app);
                 }
                 PostQuitMessage(0);
             }
@@ -4928,7 +5120,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
     bool running = true;
     while (running) {
         double now = nowSeconds();
-        double waitSec = std::clamp(app.nextFrameTime - now, 0.0, 0.25);
+        double waitFor = app.nextFrameTime;
+        if (!app.trail.empty()) waitFor = std::min(waitFor, app.trailNextFrame);
+        double waitSec = std::clamp(waitFor - now, 0.0, 0.25);
         if (waitSec > 0.0) {
             MsgWaitForMultipleObjectsEx(0, nullptr, (DWORD)(waitSec * 1000.0), QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         }
@@ -4951,6 +5145,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
         }
         if (!running) break;
         renderIfDue(app);
+        renderTrailIfDue(app);
         housekeeping(app);
     }
 
