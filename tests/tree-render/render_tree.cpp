@@ -9,7 +9,6 @@ using std::max;
 #include <gdiplus.h>
 #include <string>
 #include "../../windows/src/CatRenderer.hpp"
-#include "../../windows/src/SparkleTrail.hpp"
 
 #pragma comment(lib, "gdiplus.lib")
 
@@ -98,41 +97,6 @@ static void renderStates() {
     }
 }
 
-// 鼠标「仙女棒」拖尾：模拟一段 S 形鼠标轨迹后渲染，核对颗粒是否细碎/自然淡出
-static size_t renderTrailState() {
-    Gdiplus::Bitmap bmp(720, 640, PixelFormat32bppARGB);
-    Gdiplus::Graphics g(&bmp);
-    // 深色底，闪光才看得清
-    g.Clear(Gdiplus::Color(255, 26, 32, 40));
-    g.ScaleTransform(2.0f, 2.0f);
-
-    SparkleTrail trail;
-    float lastX = 56.0f, lastY = 272.0f;
-    float curX = lastX, curY = lastY;
-    for (int i = 1; i <= 130; ++i) {
-        float t = (float)i / 130.0f;
-        curX = 56.0f + 258.0f * t;
-        curY = 258.0f - 158.0f * t + 46.0f * std::sin(t * 3.14159f * 2.0f);
-        trail.onMove(curX, curY, curX - lastX, curY - lastY);
-        lastX = curX;
-        lastY = curY;
-    }
-    // 松手后一点时间：尾迹开始淡出（模拟鼠标停下）
-    trail.step(0.09);
-    trail.step(0.05);
-    SparkleTrail::draw(g, trail.sparks(), 0.0f, 0.0f);
-
-    // 当前光标位置参照点（白心 + 细圈）
-    Gdiplus::SolidBrush dot(Gdiplus::Color(255, 255, 255, 255));
-    g.FillEllipse(&dot, curX - 2.0f, curY - 2.0f, 4.0f, 4.0f);
-    Gdiplus::Pen ring(Gdiplus::Color(150, 255, 255, 255), 0.9f);
-    g.DrawEllipse(&ring, curX - 6.0f, curY - 6.0f, 12.0f, 12.0f);
-
-    CLSID png; GetEncoderClsid(L"image/png", &png);
-    bmp.Save(L"state_trail.png", &png, nullptr);
-    return trail.sparks().size();
-}
-
 int main() {
     GdiplusStartupInput in;
     ULONG_PTR token = 0;
@@ -142,7 +106,6 @@ int main() {
     renderOne(L"tree_rose.png", TreeTheme::RoseGold, 0.7f, 0);
     renderOne(L"tree_neon_fountain.png", TreeTheme::MidnightNeon, 3.4f, 2);
     renderStates();
-    size_t trailSparks = renderTrailState();
 
     // 逻辑自检：树形命中、点击弹星、连打喷泉
     CatPhysics ph;
@@ -154,8 +117,8 @@ int main() {
     ph.treeOnTap({ 180.0f, 220.0f });
     size_t tapStars = ph.sparkles.size();
     for (int i = 0; i < 16; ++i) ph.treeOnKey(st);
-    printf("hitTree=%d hitTrunk=%d hitEmpty=%d tapStars=%zu stars=%zu gifts=%zu fountain=%.2f trailSparks=%zu\n",
-           hitTree, hitTrunk, hitEmpty, tapStars, ph.sparkles.size(), ph.gifts.size(), ph.treeFountainTime, trailSparks);
+    printf("hitTree=%d hitTrunk=%d hitEmpty=%d tapStars=%zu stars=%zu gifts=%zu fountain=%.2f\n",
+           hitTree, hitTrunk, hitEmpty, tapStars, ph.sparkles.size(), ph.gifts.size(), ph.treeFountainTime);
     GdiplusShutdown(token);
     return 0;
 }
