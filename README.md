@@ -24,6 +24,15 @@
 | 快速连打 | 1.25 秒内累计 ≥14 次按键 → 触发**喷泉**：持续约 1 秒，从树身中部向四周斜上方喷出大量星星与礼物，冷却 4.5 秒 |
 | 单击树身 | 从点击位置向上扇形喷出 8 颗星星（只向上，不坠落） |
 
+### 鼠标仙女棒拖尾
+
+鼠标移动时在光标轨迹上撒出细碎的闪光颗粒（暖金 / 粉 / 青白三色），颗粒带随机抖动、上浮与闪烁，快速淡出；静止时不出粒子。独立透明覆盖层渲染，帧率上限 60fps，空闲开销几乎为零。
+
+<p align="center">
+  <img src="docs/screenshots/christmas/state-trail.png" width="300" alt="拖尾颗粒"/>
+  <img src="docs/screenshots/christmas/live-trail.png" width="300" alt="实机拖尾"/>
+</p>
+
 <p align="center">
   <img src="docs/screenshots/tree-state-star.png" width="300" alt="单颗星"/>
   <img src="docs/screenshots/tree-state-gift.png" width="300" alt="礼物粒子"/>
@@ -139,9 +148,9 @@ hitTree=1 hitTrunk=1 hitEmpty=0 tapStars=8 stars=24 gifts=1 fountain=1.00
 | 打字反馈 | 猫身动作、键盘跑马灯流光 | 树身回弹 + 星星上飞 + 随机礼物 + 连打喷泉 |
 | 平台 | macOS / Windows / Linux / 统信 UOS | 仅 Windows（保留上游 Windows 原生 C++17 实现） |
 | 自动更新 | 检查并下载官方新版本 | **已关闭**，避免官方版本覆盖本改版 |
-| 版本号 | 1.5.x | `1.6.0-tree.1`（仅显示，不参与更新） |
+| 版本号 | 1.5.x | `1.5.4-tree`（跟随上游版本号，自更新关闭） |
 | 皮肤生态 | 皮肤工坊、MCP Server、社区广场 | 保留 `.kurocat` / `.kurokb` 导入，不含在线生态入口 |
-| 鼠标特效 | 无 | 无（曾试做仙女棒拖尾，效果未达预期已移除，见 [CHANGELOG](CHANGELOG.md)） |
+| 鼠标特效 | 无 | 鼠标仙女棒拖尾（细碎闪光颗粒 + 随机抖动 + 快速淡出，静止不出粒子） |
 
 ---
 
@@ -186,3 +195,4 @@ keyboard tree/
 MIT License。原项目 Copyright (c) 2026 [chanke17](https://github.com/chanke17)，圣诞树改版与后续维护 Copyright (c) 2026 Allen Mai。详见 [LICENSE](LICENSE)。
 
 原始项目：<https://github.com/chanke17/KuroCat>
+本仓库：<https://github.com/szlintel/keyboard-tree>（下载：<https://github.com/szlintel/keyboard-tree/releases/latest>）

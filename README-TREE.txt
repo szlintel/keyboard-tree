@@ -1,4 +1,4 @@
-﻿KuroCat Christmas Tree Edition v1.5.4
+﻿Keyboard Tree (键盘小树) v1.5.4
 =====================================
 
 一款把知名桌面萌宠 KuroCat 改成「打字圣诞树 + 鼠标仙女棒拖尾」的独立衍生版。
@@ -37,5 +37,5 @@
 上游 KuroCat：Copyright (c) 2026 chanke17 — MIT License
 本版新增/修改部分：Copyright (c) 2026 Allen Mai — MIT License
 
-本项目在 https://github.com/szlintel/kurocat-tree 维护。
+本项目在 https://github.com/szlintel/keyboard-tree 维护。
 上游原项目：https://github.com/chanke17/KuroCat
