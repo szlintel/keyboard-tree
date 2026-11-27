@@ -1,0 +1,8 @@
+# 构建产物
+windows/*.obj
+windows/*.res
+tests/tree-render/*.exe
+tests/tree-render/*.obj
+
+# 渲染测试截图（可随时重新生成）
+tests/tree-render/*.png
