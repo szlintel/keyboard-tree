@@ -536,22 +536,30 @@ private:
     }
 
     static void drawOrnaments(Graphics& g, const CatPhysics& physics, const TreeLook& look) {
-        struct Spot { int tier; float u; float side; float r; int color; };
-        static const Spot baubles[] = {
-            { 4, 0.30f, -0.62f, 9.0f, 0 }, { 4, 0.46f,  0.30f, 7.6f, 2 }, { 4, 0.60f,  0.70f, 9.8f, 0 },
-            { 4, 0.74f, -0.34f, 7.4f, 1 },
-            { 3, 0.26f,  0.58f, 8.4f, 1 }, { 3, 0.42f, -0.46f, 9.4f, 0 }, { 3, 0.58f,  0.16f, 7.8f, 2 },
-            { 3, 0.72f,  0.66f, 8.6f, 3 },
-            { 2, 0.34f, -0.60f, 8.0f, 2 }, { 2, 0.52f,  0.44f, 8.8f, 0 }, { 2, 0.70f, -0.20f, 7.6f, 1 },
-            { 1, 0.40f,  0.48f, 7.0f, 0 }, { 1, 0.62f, -0.44f, 6.6f, 3 }
+        // 圆形装饰球：按层疏密分布（越靠下越多），位置/大小用确定性伪随机打散，
+        // 避免等距成排；每帧保持一致，不会闪烁。
+        auto hash = [](int k) {
+            float v = std::sin((float)k * 12.9898f + 4.1414f) * 43758.5453f;
+            return v - std::floor(v);
         };
         float sway = std::sin(physics.time * 1.7f) * 0.9f;
-        for (const Spot& s : baubles) {
-            int i = s.tier;
-            float y = ApexY[i] + (BaseY[i] - ApexY[i]) * s.u;
-            float halfW = HalfW[i] * ((y - ApexY[i]) / (BaseY[i] - ApexY[i]));
-            float x = CenterX + halfW * s.side + sway * (1.0f - s.u);
-            drawBauble(g, x, y, s.r, look.ornaments[s.color % 4], look);
+        static const int tierCounts[TierCount] = { 2, 4, 6, 9, 12 };   // 顶层少、底层多，共 33 颗
+        int seed = 7;
+        for (int i = TierCount - 1; i >= 0; --i) {
+            int count = tierCounts[i];
+            for (int k = 0; k < count; ++k) {
+                float h1 = hash(seed++), h2 = hash(seed++), h3 = hash(seed++), h4 = hash(seed++);
+                float u = 0.30f + 0.64f * h1;                     // 落在枝身而不是枝梢
+                float sideSign = (h2 < 0.5f) ? -1.0f : 1.0f;      // 左右各半
+                float sideMag = 0.28f + 0.66f * h3;               // 偏外侧，避免挤在中轴
+                float y = ApexY[i] + (BaseY[i] - ApexY[i]) * u;
+                float halfW = HalfW[i] * ((y - ApexY[i]) / (BaseY[i] - ApexY[i]));
+                float x = CenterX + TierShift[i] + halfW * sideSign * sideMag + (h4 - 0.5f) * 3.0f;
+                float tierScale = 0.62f + 0.38f * ((float)i / (float)(TierCount - 1));  // 越靠下越大颗
+                float r = (3.4f + 4.2f * h4) * tierScale;
+                Gdiplus::Color c = look.ornaments[(int)(h4 * 3.999f) % 4];
+                drawBauble(g, x, y, r, c, look);
+            }
         }
         // 小红蝴蝶结，散布在枝条间
         struct BowSpot { int tier; float u; float side; float size; };
@@ -564,7 +572,7 @@ private:
             int i = b.tier;
             float y = ApexY[i] + (BaseY[i] - ApexY[i]) * b.u;
             float halfW = HalfW[i] * ((y - ApexY[i]) / (BaseY[i] - ApexY[i]));
-            drawBow(g, CenterX + halfW * b.side + sway * 0.5f, y, b.size, look.ribbons[0], look);
+            drawBow(g, CenterX + TierShift[i] + halfW * b.side + sway * 0.5f, y, b.size, look.ribbons[0], look);
         }
         // 金色碎闪
         static const float specks[][2] = {
@@ -794,25 +802,37 @@ private:
         g.Restore(st);
     }
 
+    // 靠近画布边缘时淡出/收缩，避免 2 倍尺寸的粒子被 360x320 画布硬裁掉
+    static float edgeFade(float x, float y, float r) {
+        float d = std::min(std::min(x - r, 360.0f - x - r), std::min(y - r, 320.0f - y - r));
+        return std::clamp(d / 26.0f, 0.0f, 1.0f);
+    }
+
     static void drawParticles(Graphics& g, const CatPhysics& physics, const TreeLook& look) {
-        // 星星：只向上飞，生命周期内先放大再淡出，带轻微旋转
+        // 星星：只向上飞，尺寸是原来的 2 倍
         for (const auto& sp : physics.sparkles) {
             if (sp.isSleepZ) continue;
             float p = std::clamp(sp.age / std::max(0.05f, sp.lifetime), 0.0f, 1.0f);
-            float r = 3.4f + p * 4.2f;
-            BYTE a = (BYTE)(std::sin(std::min(1.0f, p * 1.25f) * 3.14159f) * 245.0f);
-            if (a < 6) continue;
+            float r = 6.8f + p * 8.4f;
+            float fade = edgeFade(sp.position.x, sp.position.y, r);
+            BYTE a = (BYTE)(std::sin(std::min(1.0f, p * 1.25f) * 3.14159f) * 245.0f * fade);
+            if (a < 10) continue;
             GraphicsState gs = g.Save();
             g.TranslateTransform(sp.position.x, sp.position.y);
             g.RotateTransform(p * 70.0f - 35.0f);
             drawSparkle(g, 0.0f, 0.0f, r, treeWithAlpha(treeMix(look.star, Color(255, 255, 240, 190), 0.45f), a));
             g.Restore(gs);
         }
-        // 礼物：抛物线 + 旋转 + 入场/退场缩放
+        // 礼物：尺寸 2 倍；接近画布边缘时按比例收缩，不出界
         for (const auto& gift : physics.gifts) {
             float p = std::clamp(gift.age / std::max(0.05f, gift.lifetime), 0.0f, 1.0f);
             if (p > 0.94f) continue;
             float scale = gift.scale * (p < 0.12f ? (p / 0.12f) : 1.0f) * (p > 0.8f ? (1.0f - (p - 0.8f) / 0.2f) : 1.0f);
+            scale *= 2.0f;                                   // 整体放大 2 倍
+            float gr = 26.0f * scale * 0.5f;
+            float fade = edgeFade(gift.position.x, gift.position.y, gr);
+            if (fade < 0.05f) continue;
+            scale *= (0.35f + 0.65f * fade);
             drawGiftIcon(g, gift.kind, gift.position.x, gift.position.y, std::max(0.15f, scale), gift.rotation, look);
         }
     }

@@ -508,10 +508,10 @@ public:
     void treeOnTap(Pt at) {
         treeFlash.velocity += 12.0f;
         treeSquash.velocity -= 2.0f;
-        for (int i = 0; i < 10; ++i) {
+        for (int i = 0; i < 8; ++i) {
             float a = randRange(-2.62f, -0.52f);           // 约 -150° ~ -30°，向上半圆
-            float sp = randRange(72.0f, 138.0f);
-            sparkles.push_back({ { at.x + randRange(-5.0f, 5.0f), at.y + randRange(-4.0f, 4.0f) },
+            float sp = randRange(88.0f, 156.0f);
+            sparkles.push_back({ { at.x + randRange(-6.0f, 6.0f), at.y + randRange(-5.0f, 5.0f) },
                                  { std::cos(a) * sp, std::sin(a) * sp }, 0.0f, randRange(0.6f, 1.0f), false });
         }
         trimParticles();
@@ -529,7 +529,7 @@ public:
     }
 
     void spawnTreeStar(Pt origin, float power = 1.0f) {
-        sparkles.push_back({ origin, { randRange(-20.0f, 20.0f), -randRange(52.0f, 86.0f) * power },
+        sparkles.push_back({ origin, { randRange(-24.0f, 24.0f), -randRange(58.0f, 96.0f) * power },
                              0.0f, randRange(0.7f, 1.1f), false });
         trimParticles();
     }
@@ -1505,19 +1505,24 @@ private:
         treeGiftCooldown = std::max(0.0f, treeGiftCooldown - dt);
         treeFountainCooldown = std::max(0.0f, treeFountainCooldown - dt);
 
-        // 喷泉：持续约 1 秒，从树顶大量喷出星星与礼物
+        // 喷泉：持续约 1 秒，从树顶大量喷出星星与礼物（放大 2 倍后降低发射频率，避免糊成一片）
         if (treeFountainTime > 0.0f) {
             treeFountainTime = std::max(0.0f, treeFountainTime - dt);
             treeSparkAccum += dt;
-            while (treeSparkAccum >= 0.045f) {
-                treeSparkAccum -= 0.045f;
-                Pt top = { 180.0f + randRange(-14.0f, 14.0f), 34.0f + randRange(-6.0f, 6.0f) };
-                sparkles.push_back({ top, { randRange(-150.0f, 150.0f), -randRange(150.0f, 280.0f) },
-                                     0.0f, randRange(0.9f, 1.4f), false });
-                if (randRange(0.0f, 1.0f) < 0.34f) {
-                    gifts.push_back({ top, { randRange(-130.0f, 130.0f), -randRange(160.0f, 260.0f) },
-                                      randRange(-30.0f, 30.0f), randRange(-260.0f, 260.0f),
-                                      0.0f, randRange(1.5f, 2.0f), randRange(0.7f, 1.0f),
+            while (treeSparkAccum >= 0.062f) {
+                treeSparkAccum -= 0.062f;
+                // 喷发点：树身中部，向四周斜上方喷出
+                Pt src = { 180.0f + randRange(-28.0f, 28.0f), 176.0f + randRange(-30.0f, 30.0f) };
+                float ang = randRange(-2.86f, -0.28f);       // 左上 ~ 右上
+                float spd = randRange(168.0f, 272.0f);
+                sparkles.push_back({ src, { std::cos(ang) * spd, std::sin(ang) * spd },
+                                     0.0f, randRange(0.85f, 1.15f), false });
+                if (randRange(0.0f, 1.0f) < 0.12f) {
+                    float gs = randRange(175.0f, 245.0f);
+                    gifts.push_back({ { src.x + randRange(-8.0f, 8.0f), src.y + randRange(-8.0f, 8.0f) },
+                                      { std::cos(ang) * gs, std::sin(ang) * gs },
+                                      randRange(-30.0f, 30.0f), randRange(-240.0f, 240.0f),
+                                      0.0f, randRange(1.4f, 1.8f), randRange(0.7f, 1.0f),
                                       (int)randRange(0.0f, 3.999f) });
                 }
             }
@@ -1541,10 +1546,10 @@ private:
             gt.age += dt;
             gt.position.x += gt.velocity.x * dt;
             gt.position.y += gt.velocity.y * dt;
-            gt.velocity.y += 640.0f * dt;
+            gt.velocity.y += 460.0f * dt;
             gt.velocity.x *= (1.0f - dt * 0.35f);
             gt.rotation += gt.spin * dt;
-            if (gt.age >= gt.lifetime || gt.position.y > 342.0f) gifts.erase(gifts.begin() + i);
+            if (gt.age >= gt.lifetime || gt.position.y > 330.0f) gifts.erase(gifts.begin() + i);
         }
         trimParticles();
     }
